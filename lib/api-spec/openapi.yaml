@@ -1,22 +1,34 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Gold (XAU/USD) Trading Bot API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: price
+    description: Gold price data
+  - name: strategies
+    description: Trading strategy management
+  - name: trades
+    description: Paper trade history
+  - name: backtest
+    description: Backtesting tools
+  - name: portfolio
+    description: Portfolio and performance analytics
+  - name: alerts
+    description: Price and signal alerts
+  - name: broker
+    description: Broker API configuration
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +36,473 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /price/current:
+    get:
+      operationId: getCurrentPrice
+      tags: [price]
+      summary: Get current XAU/USD price
+      responses:
+        "200":
+          description: Current price
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PriceData"
+
+  /price/history:
+    get:
+      operationId: getPriceHistory
+      tags: [price]
+      summary: Get historical XAU/USD price data
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [1d, 1w, 1m, 3m, 6m, 1y]
+            default: 1w
+        - name: interval
+          in: query
+          schema:
+            type: string
+            enum: [1m, 5m, 15m, 1h, 4h, 1d]
+            default: 1h
+      responses:
+        "200":
+          description: Historical price data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PriceCandle"
+
+  /signals/latest:
+    get:
+      operationId: getLatestSignals
+      tags: [price]
+      summary: Get latest trading signals from all active strategies
+      responses:
+        "200":
+          description: Latest signals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signal"
+
+  /strategies:
+    get:
+      operationId: getStrategies
+      tags: [strategies]
+      summary: List all trading strategies
+      responses:
+        "200":
+          description: List of strategies
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Strategy"
+    post:
+      operationId: createStrategy
+      tags: [strategies]
+      summary: Create a new trading strategy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StrategyInput"
+      responses:
+        "201":
+          description: Created strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strategy"
+
+  /strategies/{id}:
+    get:
+      operationId: getStrategy
+      tags: [strategies]
+      summary: Get a specific strategy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strategy"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateStrategy
+      tags: [strategies]
+      summary: Update a strategy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StrategyUpdate"
+      responses:
+        "200":
+          description: Updated strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strategy"
+    delete:
+      operationId: deleteStrategy
+      tags: [strategies]
+      summary: Delete a strategy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /strategies/{id}/toggle:
+    post:
+      operationId: toggleStrategy
+      tags: [strategies]
+      summary: Activate or deactivate a strategy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Updated strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Strategy"
+
+  /trades:
+    get:
+      operationId: getTrades
+      tags: [trades]
+      summary: Get paper trade history
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, closed, all]
+            default: all
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: Trade list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trade"
+    post:
+      operationId: createTrade
+      tags: [trades]
+      summary: Open a manual paper trade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeInput"
+      responses:
+        "201":
+          description: Created trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /trades/{id}:
+    get:
+      operationId: getTrade
+      tags: [trades]
+      summary: Get a specific trade
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+    delete:
+      operationId: deleteTrade
+      tags: [trades]
+      summary: Delete a trade record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /trades/{id}/close:
+    post:
+      operationId: closeTrade
+      tags: [trades]
+      summary: Close an open paper trade
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloseTradeInput"
+      responses:
+        "200":
+          description: Closed trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /backtest:
+    post:
+      operationId: runBacktest
+      tags: [backtest]
+      summary: Run a backtest for a strategy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BacktestInput"
+      responses:
+        "201":
+          description: Backtest result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestResult"
+
+  /backtest/results:
+    get:
+      operationId: getBacktestResults
+      tags: [backtest]
+      summary: List all backtest results
+      responses:
+        "200":
+          description: Backtest results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BacktestResult"
+
+  /backtest/results/{id}:
+    get:
+      operationId: getBacktestResult
+      tags: [backtest]
+      summary: Get a specific backtest result with full trade list
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Backtest result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestResult"
+
+  /portfolio:
+    get:
+      operationId: getPortfolio
+      tags: [portfolio]
+      summary: Get portfolio summary (balance, unrealized P&L, open positions)
+      responses:
+        "200":
+          description: Portfolio summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Portfolio"
+
+  /portfolio/performance:
+    get:
+      operationId: getPortfolioPerformance
+      tags: [portfolio]
+      summary: Get equity curve and performance over time
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: [1d, 1w, 1m, 3m, all]
+            default: 1m
+      responses:
+        "200":
+          description: Performance data points
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PerformancePoint"
+
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [portfolio]
+      summary: Get aggregated analytics (win rate, avg profit, Sharpe ratio, drawdown)
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: List all alerts
+      responses:
+        "200":
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create a new alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertInput"
+      responses:
+        "201":
+          description: Created alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    patch:
+      operationId: updateAlert
+      tags: [alerts]
+      summary: Update an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertUpdate"
+      responses:
+        "200":
+          description: Updated alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+    delete:
+      operationId: deleteAlert
+      tags: [alerts]
+      summary: Delete an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /broker-config:
+    get:
+      operationId: getBrokerConfig
+      tags: [broker]
+      summary: Get broker API configuration (keys are masked)
+      responses:
+        "200":
+          description: Broker config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrokerConfig"
+    put:
+      operationId: upsertBrokerConfig
+      tags: [broker]
+      summary: Save broker API configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrokerConfigInput"
+      responses:
+        "200":
+          description: Updated broker config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrokerConfig"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +510,432 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    PriceData:
+      type: object
+      properties:
+        symbol:
+          type: string
+        price:
+          type: number
+        change:
+          type: number
+        changePercent:
+          type: number
+        high24h:
+          type: number
+        low24h:
+          type: number
+        timestamp:
+          type: string
+      required: [symbol, price, change, changePercent, high24h, low24h, timestamp]
+
+    PriceCandle:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+        sma20:
+          type: ["number", "null"]
+        sma50:
+          type: ["number", "null"]
+        ema9:
+          type: ["number", "null"]
+        rsi:
+          type: ["number", "null"]
+      required: [timestamp, open, high, low, close, volume]
+
+    Signal:
+      type: object
+      properties:
+        strategyId:
+          type: integer
+        strategyName:
+          type: string
+        type:
+          type: string
+          enum: [BUY, SELL, HOLD]
+        strength:
+          type: number
+        price:
+          type: number
+        reason:
+          type: string
+        timestamp:
+          type: string
+      required: [strategyId, strategyName, type, strength, price, reason, timestamp]
+
+    Strategy:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [MA_CROSSOVER, RSI, TREND_FOLLOWING, COMBINED]
+        isActive:
+          type: boolean
+        riskPerTrade:
+          type: number
+        stopLossPercent:
+          type: number
+        takeProfitPercent:
+          type: number
+        fastMaPeriod:
+          type: ["integer", "null"]
+        slowMaPeriod:
+          type: ["integer", "null"]
+        maType:
+          type: ["string", "null"]
+          enum: [SMA, EMA, null]
+        rsiPeriod:
+          type: ["integer", "null"]
+        rsiOverbought:
+          type: ["number", "null"]
+        rsiOversold:
+          type: ["number", "null"]
+        trendPeriod:
+          type: ["integer", "null"]
+        paperTrading:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required: [id, name, type, isActive, riskPerTrade, stopLossPercent, takeProfitPercent, paperTrading, createdAt, updatedAt]
+
+    StrategyInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [MA_CROSSOVER, RSI, TREND_FOLLOWING, COMBINED]
+        riskPerTrade:
+          type: number
+        stopLossPercent:
+          type: number
+        takeProfitPercent:
+          type: number
+        fastMaPeriod:
+          type: ["integer", "null"]
+        slowMaPeriod:
+          type: ["integer", "null"]
+        maType:
+          type: ["string", "null"]
+        rsiPeriod:
+          type: ["integer", "null"]
+        rsiOverbought:
+          type: ["number", "null"]
+        rsiOversold:
+          type: ["number", "null"]
+        trendPeriod:
+          type: ["integer", "null"]
+        paperTrading:
+          type: boolean
+      required: [name, type, riskPerTrade, stopLossPercent, takeProfitPercent, paperTrading]
+
+    StrategyUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        riskPerTrade:
+          type: number
+        stopLossPercent:
+          type: number
+        takeProfitPercent:
+          type: number
+        fastMaPeriod:
+          type: ["integer", "null"]
+        slowMaPeriod:
+          type: ["integer", "null"]
+        maType:
+          type: ["string", "null"]
+        rsiPeriod:
+          type: ["integer", "null"]
+        rsiOverbought:
+          type: ["number", "null"]
+        rsiOversold:
+          type: ["number", "null"]
+        trendPeriod:
+          type: ["integer", "null"]
+        paperTrading:
+          type: boolean
+
+    Trade:
+      type: object
+      properties:
+        id:
+          type: integer
+        strategyId:
+          type: ["integer", "null"]
+        strategyName:
+          type: ["string", "null"]
+        direction:
+          type: string
+          enum: [LONG, SHORT]
+        entryPrice:
+          type: number
+        exitPrice:
+          type: ["number", "null"]
+        quantity:
+          type: number
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [open, closed]
+        pnl:
+          type: ["number", "null"]
+        pnlPercent:
+          type: ["number", "null"]
+        openedAt:
+          type: string
+        closedAt:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+      required: [id, direction, entryPrice, quantity, status, openedAt]
+
+    TradeInput:
+      type: object
+      properties:
+        strategyId:
+          type: ["integer", "null"]
+        direction:
+          type: string
+          enum: [LONG, SHORT]
+        entryPrice:
+          type: number
+        quantity:
+          type: number
+        stopLoss:
+          type: ["number", "null"]
+        takeProfit:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+      required: [direction, entryPrice, quantity]
+
+    CloseTradeInput:
+      type: object
+      properties:
+        exitPrice:
+          type: number
+        notes:
+          type: ["string", "null"]
+      required: [exitPrice]
+
+    BacktestInput:
+      type: object
+      properties:
+        strategyId:
+          type: integer
+        startDate:
+          type: string
+        endDate:
+          type: string
+        initialCapital:
+          type: number
+      required: [strategyId, startDate, endDate, initialCapital]
+
+    BacktestResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        strategyId:
+          type: integer
+        strategyName:
+          type: string
+        startDate:
+          type: string
+        endDate:
+          type: string
+        initialCapital:
+          type: number
+        finalCapital:
+          type: number
+        totalReturn:
+          type: number
+        totalReturnPercent:
+          type: number
+        totalTrades:
+          type: integer
+        winningTrades:
+          type: integer
+        losingTrades:
+          type: integer
+        winRate:
+          type: number
+        avgWin:
+          type: number
+        avgLoss:
+          type: number
+        maxDrawdown:
+          type: number
+        sharpeRatio:
+          type: number
+        equityCurve:
+          type: array
+          items:
+            $ref: "#/components/schemas/PerformancePoint"
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Trade"
+        createdAt:
+          type: string
+      required: [id, strategyId, strategyName, startDate, endDate, initialCapital, finalCapital, totalReturn, totalReturnPercent, totalTrades, winningTrades, losingTrades, winRate, avgWin, avgLoss, maxDrawdown, sharpeRatio, createdAt]
+
+    Portfolio:
+      type: object
+      properties:
+        balance:
+          type: number
+        equity:
+          type: number
+        unrealizedPnl:
+          type: number
+        realizedPnl:
+          type: number
+        openPositions:
+          type: integer
+        totalTrades:
+          type: integer
+        winRate:
+          type: number
+        totalReturnPercent:
+          type: number
+        currentGoldPrice:
+          type: number
+      required: [balance, equity, unrealizedPnl, realizedPnl, openPositions, totalTrades, winRate, totalReturnPercent, currentGoldPrice]
+
+    PerformancePoint:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        equity:
+          type: number
+        drawdown:
+          type: number
+      required: [timestamp, equity, drawdown]
+
+    AnalyticsSummary:
+      type: object
+      properties:
+        totalTrades:
+          type: integer
+        openTrades:
+          type: integer
+        winRate:
+          type: number
+        avgWin:
+          type: number
+        avgLoss:
+          type: number
+        profitFactor:
+          type: number
+        sharpeRatio:
+          type: number
+        maxDrawdown:
+          type: number
+        totalPnl:
+          type: number
+        totalPnlPercent:
+          type: number
+        bestTrade:
+          type: ["number", "null"]
+        worstTrade:
+          type: ["number", "null"]
+        avgHoldingTime:
+          type: ["number", "null"]
+      required: [totalTrades, openTrades, winRate, avgWin, avgLoss, profitFactor, sharpeRatio, maxDrawdown, totalPnl, totalPnlPercent]
+
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [PRICE_ABOVE, PRICE_BELOW, RSI_OVERBOUGHT, RSI_OVERSOLD, MA_CROSSOVER, SIGNAL]
+        value:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+        triggered:
+          type: boolean
+        triggeredAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required: [id, name, type, isActive, triggered, createdAt]
+
+    AlertInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum: [PRICE_ABOVE, PRICE_BELOW, RSI_OVERBOUGHT, RSI_OVERSOLD, MA_CROSSOVER, SIGNAL]
+        value:
+          type: ["number", "null"]
+      required: [name, type]
+
+    AlertUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+
+    BrokerConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        brokerName:
+          type: ["string", "null"]
+        apiKeyMasked:
+          type: ["string", "null"]
+        isConnected:
+          type: boolean
+        updatedAt:
+          type: string
+      required: [id, isConnected, updatedAt]
+
+    BrokerConfigInput:
+      type: object
+      properties:
+        brokerName:
+          type: string
+        apiKey:
+          type: string
+        apiSecret:
+          type: string
+      required: [brokerName, apiKey, apiSecret]
